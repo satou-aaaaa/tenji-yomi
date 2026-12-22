@@ -73,7 +73,7 @@
 
   // ---- 種類ごとの作り方。返すのは { ok: 読み, ng: [まちがいの読み…], how: 答え合わせの一言 } ----
   const K = {};
-  const def = (id, lv, type, name, f) => { K[id] = { id, lv, type, name, f }; };
+  const def = (id, lv, type, name, f, since) => { K[id] = { id, lv, type, name, f, since }; }; // since:"YYYY-MM-DD" の種類は、その日から今日の問題・上級に出す（過去の日の問題を変えない）
   // 清音：同じ行のほかの段と、同じ段のほかの行をまぜる
   function seiQ(R, row, pool) {
     const ok = pick(R, [...ROWS[row]]), v = vowelOf(ok);
@@ -146,6 +146,22 @@
     for (const i of shuffle(R, a.map((_, j) => j))) { const b = a.slice(); b[i] = String((+a[i] + 1 + Math.floor(R() * 9)) % 10); const s = b.join(""); if (s[0] !== "0" && s !== ok && !out.includes(s)) out.push(s); if (out.length >= 3) break; }
     while (out.length < 3) { const s = String(10 + Math.floor(R() * 990)); if (s !== ok && !out.includes(s)) out.push(s); }
     return { ok, ng: out, how: "数符は数字の前に1回だけ。続くマスはどれも数字" }; });
+  // ---- 2026-12-24 から足したむずかしい（since）。点の表は今までと同じで、読む字のならべ方だけをふやした ----
+  const WORDS2 = [
+    ["バナナ", "バナナ"], ["ブドー", "ぶどう"], ["ゾー", "象"], ["ピアノ", "ピアノ"], ["パンダ", "パンダ"], ["ダイコン", "大根"], ["ガッキ", "楽器"], ["ゴリラ", "ゴリラ"], ["デンキ", "電気"], ["ボール", "ボール"],
+    ["ポケット", "ポケット"], ["ベンチ", "ベンチ"], ["ズボン", "ズボン"], ["ゲンキ", "元気"], ["ガクセイ", "学生"], ["ボタン", "ぼたん"], ["ダンゴ", "だんご"], ["ブタ", "豚"], ["ハブラシ", "歯ブラシ"], ["ピザ", "ピザ"],
+    ["ギター", "ギター"], ["ビール", "ビール"], ["デザート", "デザート"], ["ゴミ", "ごみ"], ["バス", "バス"], ["ジテン", "辞典"],
+  ];
+  const WORDS3 = [
+    ["シャシン", "写真"], ["ジュース", "ジュース"], ["ニュース", "ニュース"], ["チョコ", "チョコ"], ["ヒャク", "百"], ["リョコー", "旅行"], ["キュー", "九"], ["ショクジ", "食事"], ["ビョーイン", "病院"], ["ギョーザ", "餃子"],
+    ["シュクダイ", "宿題"], ["チャイロ", "茶色"], ["ミョージ", "名字"], ["ヒョー", "表"], ["ジャム", "ジャム"], ["キャベツ", "キャベツ"], ["シャワー", "シャワー"], ["キョーシツ", "教室"], ["ギュー", "牛"], ["ニャー", "ニャー"],
+  ];
+  def("word2", 2, "word", "濁音・半濁音のことば", (R) => { const [ok, mean] = pick(R, WORDS2); return { ok, ng: nearWords(R, ok, 3), how: `「${mean}」は点字で「${ok}」と書く`, mean }; }, "2026-12-24");
+  def("word3", 2, "word", "拗音のことば", (R) => { const [ok, mean] = pick(R, WORDS3); return { ok, ng: nearWords(R, ok, 3), how: `「${mean}」は点字で「${ok}」と書く`, mean }; }, "2026-12-24");
+  def("num4", 2, "num", "数（4〜5けた）", (R) => { const ok = String(1000 + Math.floor(R() * 99000)), a = [...ok], out = [];
+    for (const i of shuffle(R, a.map((_, j) => j))) { const b = a.slice(); b[i] = String((+a[i] + 1 + Math.floor(R() * 9)) % 10); const t = b.join(""); if (t[0] !== "0" && t !== ok && !out.includes(t)) out.push(t); if (out.length >= 3) break; }
+    while (out.length < 3) { const t = String(1000 + Math.floor(R() * 99000)); if (t !== ok && !out.includes(t)) out.push(t); }
+    return { ok, ng: out, how: "数符は数字の前に1回だけ。続くマスはどれも数字" }; }, "2026-12-24");
   const KIND_IDS = Object.keys(K);
 
   function seedOf(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -164,25 +180,32 @@
     const key = [m[2], q.ok, choices.map((c) => c.t).join("/")].join("|");
     return { tag, lv: +m[1], kind: m[2], kindName: k.name, type: k.type, typeName: ty.name, cells, ok: q.ok, mean: q.mean || "", choices, ans: choices.findIndex((c) => c.ok), rule: `${q.ok} ＝ ${dotsAll(cells)}：${q.how}`, how: q.how, key };
   }
-  const kindsOf = (lv) => KIND_IDS.filter((id) => K[id].lv === lv);
+  const kindsOf = (lv, date) => KIND_IDS.filter((id) => K[id].lv === lv && (!date || !K[id].since || K[id].since <= date));
   const pickN = (R, arr, n) => shuffle(R, arr).slice(0, n);
+  // part:hardPick:begin（shared-workflows の template/parts/data/hardPick.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function hardPick(date, pool, extra, n) { const ord = (a) => a.slice().sort((x, y) => seedOf("hard-order:" + x) - seedOf("hard-order:" + y)), p = ord(pool), e = ord(extra || []); while (p.length < 2 * n && e.length) p.push(e.shift()); const s = (Math.floor(Date.parse(date) / 864e5) * n) % p.length; return Array.from({ length: Math.min(n, p.length) }, (_, i) => p[(s + i) % p.length]); }
+  // part:hardPick:end
+  // 2026-12-24 から上級の種類は前の日と重ならないよう回して選ぶ（上級が4種類で前の日と78%同じだった。種類を足して7つにした）。今日のむずかしい1問は上級の3種類のほかから選ぶ。過去の日の問題は変えない
+  const HARD_ROT_FROM = "2026-12-24";
+  const hardWin = (date) => hardPick(date, kindsOf(2, date), kindsOf(1, date), 3);
   // 今日の5問（やさしい2・ふつう2・むずかしい1）。種類は重ねない
   function dailyTags(date) {
     const R = rng(seedOf("day:" + date));
-    const e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
+    const e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, date >= HARD_ROT_FROM ? kindsOf(2, date).filter((x) => !hardWin(date).includes(x)) : kindsOf(2, date), 1);
     return [...e, ...n, ...h].map((id, i) => `${K[id].lv}:${id}|${date}:d${i}`);
   }
   // 上級の3問（むずかしい3つ・今日のむずかしいと別の種類・ヒントなし）
   function hardTags(date) {
+    if (date >= HARD_ROT_FROM) return hardWin(date).map((id, i) => `2:${id}|${date}:h${i}`);
     const R = rng(seedOf("hard:" + date)), day = dailyTags(date)[4].split(/[:|]/)[1];
-    return pickN(R, kindsOf(2).filter((id) => id !== day), 3).map((id, i) => `2:${id}|${date}:h${i}`);
+    return pickN(R, kindsOf(2, date).filter((id) => id !== day), 3).map((id, i) => `2:${id}|${date}:h${i}`);
   }
   // 点字帳に載せる1つ（種類ごとのきまり）
   const RULES = {
     a: "母音：ア①・イ①②・ウ①④・エ①②④・オ②④", ka: "カ行：母音の点＋⑥", sa: "サ行：母音の点＋⑤⑥", ta: "タ行：母音の点＋③⑤", na: "ナ行：母音の点＋③",
     ha: "ハ行：母音の点＋③⑥", ma: "マ行：母音の点＋③⑤⑥", ra: "ラ行：母音の点＋⑤", yw: "ヤ③④・ユ③④⑥・ヨ③④⑤・ワ③・ヲ③⑤・ン③⑤⑥・ッ②・ー②⑤",
     dak: "濁音：濁音符⑤を前に置く（ガ＝⑤・①⑥）", han: "半濁音：半濁音符⑥を前に置く（パ＝⑥・①③⑥）", num: "数字：数符③④⑤⑥を前に（1＝③④⑤⑥・①）",
-    you: "拗音：拗音符④＋ア・ウ・オ段（キャ＝④・①⑥）", youd: "拗濁音は④⑤、拗半濁音は④⑥を前に（ギャ＝④⑤・①⑥）", word: "ことば：音のとおりに書く（がっこう→ガッコー）", num2: "数：数符は前に1回だけ（25＝③④⑤⑥・①②・①⑤）",
+    you: "拗音：拗音符④＋ア・ウ・オ段（キャ＝④・①⑥）", youd: "拗濁音は④⑤、拗半濁音は④⑥を前に（ギャ＝④⑤・①⑥）", word: "ことば：音のとおりに書く（がっこう→ガッコー）", word2: "濁音・半濁音のことば：濁音符⑤・半濁音符⑥を前に置く（バナナ）", word3: "拗音のことば：拗音符④を前に置く（シャシン）", num4: "数（4〜5けた）：数符は先頭に1回だけ（1234）", num2: "数：数符は前に1回だけ（25＝③④⑤⑥・①②・①⑤）",
   };
   const ruleOf = (id) => RULES[id] || "";
 

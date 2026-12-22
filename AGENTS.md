@@ -48,3 +48,4 @@ node qa/run.mjs   # 問題（全種類×3000問の点を、gen.js と別に持�
 - PR の作り方・マージの仕方は satou-aaaaa/shared-workflows の `routines/pr.md`、全体のきまりは `routines/common.md` に従う。
 - CI の部品は shared-workflows の共通部品を呼ぶ。リポジトリ側の .github/workflows には呼び出しと設定値だけを書く。
 - Claude 以外の AI・人が作業するときは、shared-workflows の `routines/tool-map.md` と `routines/without-claude.md` を読む。
+- 2026-12-24 に上級の種類を4→7に足した（濁音・半濁音のことば・拗音のことば・数 4〜5けた）。新しい3つには `since`（`def` の最後の引数）に `"2026-12-24"` を付けてあり、それ以前の日の今日の5問・上級は変わらない（QA が見る）。2026-12-24 から上級は `hardPick` で回して前の日と重ならない。点の表は今までと同じ（手引・全視情協・日本点字委員会のもの）で、読む字のならべ方と数のけた数だけをふやし、新しい点の決まりは足していない。ことばを足すときは `WORDS2`・`WORDS3` の最後に足す。
