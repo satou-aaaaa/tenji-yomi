@@ -78,17 +78,19 @@ const cellStr = (cells) => cells.map((c) => c.slice().sort().join(""));
 }
 {
   // 今日の5問・上級の組み方（3年分）
-  const bad = [], cover = new Set();
+  const bad = [], cover = new Set(); let prevHk = [];
   const d0 = Date.parse("2026-11-07");
   for (let i = 0; i < 365 * 3; i++) {
     const d = new Date(d0 + i * 864e5).toISOString().slice(0, 10), dl = G.dailyTags(d), hl = G.hardTags(d);
     const kinds = dl.map((t) => t.split(/[:|]/)[1]);
     if (dl.length !== 5 || dl.map((t) => t[0]).join() !== "0,0,1,1,2" || new Set(kinds).size !== 5 || dl.some((t) => !G.make(t))) bad.push(d + " 今日");
-    if (hl.length !== 3 || hl.some((t) => t[0] !== "2" || !G.make(t)) || new Set(hl.map((t) => t.split(/[:|]/)[1])).size !== 3 || hl.some((t) => t.split(/[:|]/)[1] === kinds[4])) bad.push(d + " 上級");
+    if (hl.length !== 3 || hl.some((t) => t[0] !== "2" || !G.make(t)) || new Set(hl.map((t) => t.split(/[:|]/)[1])).size !== 3 || hl.some((t) => t.split(/[:|]/)[1] === kinds[4]) || (d >= "2026-12-24" && d > "2026-12-24" && hl.some((t) => prevHk.includes(t.split(/[:|]/)[1])))) bad.push(d + " 上級");
+    prevHk = hl.map((t) => t.split(/[:|]/)[1]);
     if (JSON.stringify(dl) !== JSON.stringify(G.dailyTags(d))) bad.push(d + " 同じにならない");
-    if (i < 60) [...dl, ...hl].forEach((t) => cover.add(t.split(/[:|]/)[1]));
+    if (i < 60 || (d >= "2026-12-24" && d < "2027-02-22")) [...dl, ...hl].forEach((t) => cover.add(t.split(/[:|]/)[1]));
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、種類は重ねない）と上級（3問、今日のむずかしいと別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
+  check("むずかしいの種類は 2026-12-23 までは4つ・12-24 からは7つ（新しい3つは12-24 から。過去の日を変えない）", G.kindsOf(2, "2026-12-23").length === 4 && G.kindsOf(2, "2026-12-24").length === 7 && G.kindsOf(2).length === 7);
   check("ふた月のうちに、ほとんどの種類が出る", cover.size >= G.KIND_IDS.length - 2, cover.size + "種類");
 }
 
